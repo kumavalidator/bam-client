@@ -5,6 +5,8 @@ members = [
     "accounts-cluster-bench",
     "accounts-db",
     "accounts-db/store-histogram",
+    "bam-banking-bench",
+    "bam-local-cluster",
     "banking-stage-ingress-types",
     "banks-client",
     "banks-interface",
@@ -205,6 +207,7 @@ agave-votor-messages = { path = "votor-messages", version = "=3.1.2", features =
 agave-xdp = { path = "xdp", version = "=3.1.2", features = ["agave-unstable-api"] }
 agave-xdp-ebpf = { path = "xdp-ebpf", version = "=3.1.2", features = ["agave-unstable-api"] }
 ahash = "0.8.11"
+anchor-lang = { path = "anchor/lang" }
 anyhow = "1.0.100"
 aquamarine = "0.6.0"
 arbitrary = "1.4.2"
@@ -300,6 +303,7 @@ jemallocator = { package = "tikv-jemallocator", version = "0.6.0", features = [
     "unprefixed_malloc_on_supported_platforms",
 ] }
 jito-protos = { path = "jito-protos", version = "=3.1.2" }
+jito-tip-payment = { path = "jito-programs/mev-programs/programs/tip-payment", features = ["no-entrypoint"] }
 js-sys = "0.3.81"
 json5 = "0.4.1"
 jsonrpc-core = "18.0.0"
@@ -575,6 +579,7 @@ solana-version = { path = "version", version = "=3.1.2", features = ["agave-unst
 solana-vote = { path = "vote", version = "=3.1.2", features = ["agave-unstable-api"] }
 solana-vote-interface = "4.0.4"
 solana-vote-program = { path = "programs/vote", version = "=3.1.2", default-features = false, features = ["agave-unstable-api"] }
+solana-stake-program = { path = "programs/stake", version = "=3.1.2", features = ["agave-unstable-api"] }
 solana-wen-restart = { path = "wen-restart", version = "=3.1.2", features = ["agave-unstable-api"] }
 solana-zk-elgamal-proof-program = { path = "programs/zk-elgamal-proof", version = "=3.1.2", features = ["agave-unstable-api"] }
 solana-zk-sdk = "4.0.0"
