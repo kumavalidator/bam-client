@@ -16,10 +16,9 @@ use {
             transaction_scheduler::{
                 bam_utils::convert_txn_error_to_proto,
                 receive_and_buffer::{
-                    calculate_max_age, calculate_priority_and_cost, DisconnectedError,
-                    ReceivingStats,
+                    DisconnectedError, ReceivingStats, calculate_max_age, calculate_priority_and_cost
                 },
-                transaction_state_container::SharedBytes,
+                transaction_state_container::{SharedBytes, StateContainer},
             },
         },
     },
@@ -32,13 +31,12 @@ use {
     histogram::Histogram,
     itertools::Itertools,
     jito_protos::proto::bam_types::{
-        atomic_txn_batch_result, not_committed::Reason, AtomicTxnBatch, DeserializationErrorReason,
-        Packet, SchedulingError,
+        AtomicTxnBatch, DeserializationErrorReason, Packet, SchedulingError, atomic_txn_batch_result, not_committed::Reason
     },
     solana_accounts_db::account_locks::validate_account_locks,
-    solana_clock::{Slot, MAX_PROCESSING_AGE},
+    solana_clock::{MAX_PROCESSING_AGE, Slot},
     solana_measure::{measure::Measure, measure_us},
-    solana_packet::{PacketFlags, PACKET_DATA_SIZE},
+    solana_packet::{PACKET_DATA_SIZE, PacketFlags},
     solana_perf::sigverify::ed25519_verify_cpu,
     solana_pubkey::Pubkey,
     solana_runtime::bank_forks::BankForks,
@@ -51,8 +49,7 @@ use {
     std::{
         cmp::min,
         sync::{
-            atomic::{AtomicBool, Ordering},
-            Arc, RwLock,
+            Arc, RwLock, atomic::{AtomicBool, Ordering}
         },
         time::{Duration, Instant},
     },
@@ -823,6 +820,13 @@ impl ReceiveAndBuffer for BamReceiveAndBuffer {
                 };
             },
             BufferedPacketsDecision::ForwardAndHold | BufferedPacketsDecision::Forward => {
+                // Ensure nothing is left in the container
+                while let Some(next_batch_id) = container.pop() {
+                    let seq_id = priority_to_seq_id(next_batch_id.priority);
+                    self.send_no_leader_slot_txn_batch_result(seq_id);
+                    container.remove_by_id(next_batch_id.id);
+                }
+
                 // Send back any batches that were received while in Forward/Hold state
                 let deadline = Instant::now() + Duration::from_millis(100);
                 loop {
