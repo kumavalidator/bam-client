@@ -15,6 +15,7 @@ use solana_measure::{measure::Measure, measure_us};
 use solana_packet::{PacketFlags, PACKET_DATA_SIZE};
 
 use solana_perf::sigverify::ed25519_verify_cpu;
+use solana_poh::poh_recorder::SharedWorkingBank;
 use solana_pubkey::Pubkey;
 use solana_transaction::sanitized::SanitizedTransaction;
 use std::{
@@ -87,6 +88,7 @@ impl BamReceiveAndBuffer {
         bundle_receiver: crossbeam_channel::Receiver<AtomicTxnBatch>,
         response_sender: Sender<BamOutboundMessage>,
         bank_forks: Arc<RwLock<BankForks>>,
+        shared_working_bank: SharedWorkingBank,
         blacklisted_accounts: HashSet<Pubkey>,
     ) -> Self {
         let (parsed_batch_sender, parsed_batch_receiver) =
@@ -103,6 +105,7 @@ impl BamReceiveAndBuffer {
                 recv_stats_sender,
                 response_sender_clone,
                 bank_forks,
+                shared_working_bank,
                 blacklisted_accounts,
             )
         });
@@ -123,6 +126,7 @@ impl BamReceiveAndBuffer {
         recv_stats_sender: crossbeam_channel::Sender<ReceivingStats>,
         response_sender: Sender<BamOutboundMessage>,
         bank_forks: Arc<RwLock<BankForks>>,
+        shared_working_bank: SharedWorkingBank,
         blacklisted_accounts: HashSet<Pubkey>,
     ) {
         let mut last_metrics_report = Instant::now();
@@ -160,10 +164,12 @@ impl BamReceiveAndBuffer {
                 }
             }
 
+            let current_slot = shared_working_bank.load().map(|b| b.slot()).unwrap_or(bank_forks.read().unwrap().working_bank().slot());
+
             let ((deserialized_batches_results, deserialize_stats), duration_us) =
                 measure_us!(Self::batch_deserialize_and_verify(
                     &recv_buffer,
-                    bank_forks.read().unwrap().working_bank().slot(),
+                    current_slot,
                     &mut metrics
                 ));
             stats.accumulate(deserialize_stats);

@@ -714,6 +714,7 @@ impl BankingStage {
                             bam_dependencies.batch_receiver.clone(),
                             bam_dependencies.outbound_sender.clone(),
                             context.bank_forks.clone(),
+                            context.poh_recorder.read().unwrap().shared_working_bank(),
                             blacklisted_accounts,
                         );
 
