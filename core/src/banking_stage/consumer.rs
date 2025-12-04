@@ -1715,7 +1715,7 @@ mod tests {
 
         let _ = consumer.process_and_record_transactions(
             &bank,
-            &[sanitized_tx.clone()],
+            std::slice::from_ref(&sanitized_tx),
             &BundleAccountLocker::default(),
             false,
         );

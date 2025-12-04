@@ -165,7 +165,6 @@ fn bench_process_and_record_transactions(bencher: &mut Bencher, batch_size: usiz
             let summary = consumer.process_and_record_transactions(
                 &bank,
                 transaction_iter.next().unwrap(),
-                &|_| 0,
                 &BundleAccountLocker::default(),
                 false,
             );
