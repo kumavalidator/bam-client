@@ -6,7 +6,8 @@ use {
     super::{
         receive_and_buffer::ReceiveAndBuffer,
         transaction_state_container::TransactionStateContainer,
-    }, crate::{
+    },
+    crate::{
         bam_dependencies::BamOutboundMessage,
         banking_stage::{
             consumer::Consumer,
@@ -15,25 +16,50 @@ use {
             transaction_scheduler::{
                 bam_utils::convert_txn_error_to_proto,
                 receive_and_buffer::{
-                    DisconnectedError, ReceivingStats, calculate_max_age, calculate_priority_and_cost
+                    calculate_max_age, calculate_priority_and_cost, DisconnectedError,
+                    ReceivingStats,
                 },
                 transaction_state_container::{SharedBytes, StateContainer},
             },
         },
-    }, agave_transaction_view::{
+    },
+    agave_transaction_view::{
         resolved_transaction_view::ResolvedTransactionView,
         transaction_version::TransactionVersion, transaction_view::SanitizedTransactionView,
-    }, ahash::HashSet, bytes::Bytes, crossbeam_channel::{RecvTimeoutError, Sender, TryRecvError}, histogram::Histogram, itertools::Itertools, jito_protos::proto::bam_types::{
-        AtomicTxnBatch, DeserializationErrorReason, Packet, SchedulingError, atomic_txn_batch_result, not_committed::Reason
-    }, solana_accounts_db::account_locks::validate_account_locks, solana_clock::{MAX_PROCESSING_AGE, Slot}, solana_measure::{measure::Measure, measure_us}, solana_packet::{Meta, PACKET_DATA_SIZE, PacketFlags}, solana_perf::{packet::{BytesPacket, BytesPacketBatch}, sigverify::ed25519_verify}, solana_pubkey::Pubkey, solana_runtime::bank_forks::BankForks, solana_runtime_transaction::{
+    },
+    ahash::HashSet,
+    bytes::Bytes,
+    crossbeam_channel::{RecvTimeoutError, Sender, TryRecvError},
+    histogram::Histogram,
+    itertools::Itertools,
+    jito_protos::proto::bam_types::{
+        atomic_txn_batch_result, not_committed::Reason, AtomicTxnBatch, DeserializationErrorReason,
+        Packet, SchedulingError,
+    },
+    solana_accounts_db::account_locks::validate_account_locks,
+    solana_clock::{Slot, MAX_PROCESSING_AGE},
+    solana_measure::{measure::Measure, measure_us},
+    solana_packet::{Meta, PacketFlags, PACKET_DATA_SIZE},
+    solana_perf::{
+        packet::{BytesPacket, BytesPacketBatch},
+        sigverify::ed25519_verify,
+    },
+    solana_pubkey::Pubkey,
+    solana_runtime::bank_forks::BankForks,
+    solana_runtime_transaction::{
         runtime_transaction::RuntimeTransaction, transaction_meta::StaticMeta,
-    }, solana_svm::transaction_error_metrics::TransactionErrorMetrics, solana_svm_transaction::svm_message::SVMMessage, solana_transaction::sanitized::MessageHash, std::{
+    },
+    solana_svm::transaction_error_metrics::TransactionErrorMetrics,
+    solana_svm_transaction::svm_message::SVMMessage,
+    solana_transaction::sanitized::MessageHash,
+    std::{
         cmp::min,
         sync::{
-            Arc, RwLock, atomic::{AtomicBool, Ordering}
+            atomic::{AtomicBool, Ordering},
+            Arc, RwLock,
         },
         time::{Duration, Instant},
-    }
+    },
 };
 
 type PrevalidationResult = Result<(AtomicTxnBatch, bool, u32, u64), (Reason, u32)>;
@@ -699,8 +725,9 @@ impl BamReceiveAndBuffer {
                 .map(proto_packet_to_packet)
                 .collect();
             packet_count += solana_packet_batch.len();
-            packet_batches
-                .push(solana_perf::packet::PacketBatch::Bytes(BytesPacketBatch::from(solana_packet_batch)));
+            packet_batches.push(solana_perf::packet::PacketBatch::Bytes(
+                BytesPacketBatch::from(solana_packet_batch),
+            ));
         });
 
         let mut verify_packet_batch_time_us = Measure::start("verify_packet_batch_time_us");

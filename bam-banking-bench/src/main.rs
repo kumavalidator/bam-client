@@ -2,33 +2,52 @@
 mod mock_bam_server;
 
 use {
-    crate::mock_bam_server::MockBamServer, assert_matches::assert_matches, clap::{Arg, Command, crate_description, crate_name}, crossbeam_channel::{Receiver, unbounded}, log::*, solana_core::{
+    crate::mock_bam_server::MockBamServer,
+    assert_matches::assert_matches,
+    clap::{crate_description, crate_name, Arg, Command},
+    crossbeam_channel::{unbounded, Receiver},
+    log::*,
+    solana_core::{
         bam_dependencies::BamDependencies,
         banking_stage::{
-            BankingStage, transaction_scheduler::scheduler_controller::SchedulerConfig, update_bank_forks_and_poh_recorder_for_new_tpu_bank
+            transaction_scheduler::scheduler_controller::SchedulerConfig,
+            update_bank_forks_and_poh_recorder_for_new_tpu_bank, BankingStage,
         },
         banking_trace::{BankingTracer, Channels},
         bundle_stage::bundle_account_locker::BundleAccountLocker,
         proxy::block_engine_stage::BlockBuilderFeeInfo,
         validator::BlockProductionMethod,
-    }, solana_gossip::{cluster_info::ClusterInfo, contact_info::ContactInfo}, solana_keypair::Keypair, solana_ledger::{
+    },
+    solana_gossip::{cluster_info::ClusterInfo, contact_info::ContactInfo},
+    solana_keypair::Keypair,
+    solana_ledger::{
         blockstore::Blockstore,
-        genesis_utils::{GenesisConfigInfo, create_genesis_config},
+        genesis_utils::{create_genesis_config, GenesisConfigInfo},
         get_tmp_ledger_path_auto_delete,
         leader_schedule_cache::LeaderScheduleCache,
-    }, solana_net_utils::SocketAddrSpace, solana_poh::{
+    },
+    solana_net_utils::SocketAddrSpace,
+    solana_poh::{
         poh_controller::PohController,
-        poh_recorder::{PohRecorder, WorkingBankEntry, create_test_recorder},
-    }, solana_pubkey::Pubkey, solana_runtime::{
+        poh_recorder::{create_test_recorder, PohRecorder, WorkingBankEntry},
+    },
+    solana_pubkey::Pubkey,
+    solana_runtime::{
         bank::Bank, bank_forks::BankForks, prioritization_fee_cache::PrioritizationFeeCache,
-    }, solana_signer::Signer, solana_system_transaction as system_transaction, solana_time_utils::timestamp, std::{
+    },
+    solana_signer::Signer,
+    solana_system_transaction as system_transaction,
+    solana_time_utils::timestamp,
+    std::{
         collections::HashSet,
         sync::{
-            Arc, Mutex, RwLock, atomic::{AtomicBool, Ordering},
+            atomic::{AtomicBool, Ordering},
+            Arc, Mutex, RwLock,
         },
         thread::{sleep, spawn},
         time::{Duration, Instant},
-    }, tokio::sync::mpsc
+    },
+    tokio::sync::mpsc,
 };
 
 #[allow(clippy::cognitive_complexity)]

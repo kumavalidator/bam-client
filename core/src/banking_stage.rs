@@ -523,7 +523,13 @@ impl BankingStage {
         self.worker_exit_signal.store(false, Ordering::Relaxed);
 
         // Spawn the requested threads.
-        self.spawn_scheduler(args, bundle_account_locker, blacklisted_accounts, tip_processing_dependencies, bam_dependencies);
+        self.spawn_scheduler(
+            args,
+            bundle_account_locker,
+            blacklisted_accounts,
+            tip_processing_dependencies,
+            bam_dependencies,
+        );
     }
 
     fn spawn_scheduler(
