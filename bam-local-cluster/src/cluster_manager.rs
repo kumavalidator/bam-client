@@ -40,6 +40,15 @@ use {
     },
     tokio::{runtime::Runtime, signal},
 };
+use {
+    solana_account::{AccountSharedData, ReadableAccount},
+    solana_keypair::Pubkey,
+    solana_program_test::{Epoch, StateMut},
+    solana_stake_interface::{
+        stake_flags::StakeFlags,
+        state::{Authorized, Delegation, Meta, Stake, StakeStateV2},
+    },
+};
 
 pub struct BamValidator {
     process: Child,
@@ -543,7 +552,7 @@ impl BamLocalCluster {
                 0,
                 *stake,
             );
-            let stake_account = Account::from(stake_state::create_account(
+            let stake_account = Account::from(create_stake_account(
                 &stake_pubkey,
                 &vote_pubkey,
                 &vote_account,
@@ -635,4 +644,44 @@ impl BamLocalCluster {
             }
         }
     }
+}
+
+fn create_stake_account(
+    authorized: &Pubkey,
+    voter_pubkey: &Pubkey,
+    vote_account: &AccountSharedData,
+    rent: &Rent,
+    lamports: u64,
+) -> AccountSharedData {
+    let mut stake_account = AccountSharedData::new(
+        lamports,
+        StakeStateV2::size_of(),
+        &solana_stake_interface::program::id(),
+    );
+
+    let vote_state =
+        vote_state::VoteStateV4::deserialize(vote_account.data(), voter_pubkey).unwrap();
+    let credits_observed = vote_state.credits();
+
+    let rent_exempt_reserve = rent.minimum_balance(stake_account.data().len());
+    let stake_amount = lamports
+        .checked_sub(rent_exempt_reserve)
+        .expect("lamports >= rent_exempt_reserve");
+
+    let meta = Meta {
+        authorized: Authorized::auto(authorized),
+        rent_exempt_reserve,
+        ..Meta::default()
+    };
+
+    let stake = Stake {
+        delegation: Delegation::new(voter_pubkey, stake_amount, Epoch::MAX),
+        credits_observed,
+    };
+
+    stake_account
+        .set_state(&StakeStateV2::Stake(meta, stake, StakeFlags::empty()))
+        .expect("set_state");
+
+    stake_account
 }

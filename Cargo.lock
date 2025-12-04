@@ -1454,6 +1454,7 @@ dependencies = [
  "solana-runtime",
  "solana-shred-version",
  "solana-signer",
+ "solana-stake-interface",
  "solana-streamer",
  "solana-system-interface",
  "solana-vote-program",
