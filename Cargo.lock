@@ -1406,6 +1406,7 @@ dependencies = [
  "solana-ledger",
  "solana-measure",
  "solana-message",
+ "solana-net-utils",
  "solana-perf",
  "solana-poh",
  "solana-pubkey 3.0.0",
@@ -1419,6 +1420,7 @@ dependencies = [
  "solana-tpu-client",
  "solana-transaction",
  "solana-version",
+ "tokio",
 ]
 
 [[package]]
