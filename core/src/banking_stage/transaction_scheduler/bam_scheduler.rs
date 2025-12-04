@@ -943,6 +943,7 @@ mod tests {
             .schedule(
                 &mut container,
                 0,
+                true,
                 |_, _| {},
                 |_| PreLockFilterAction::AttemptToSchedule,
             )
@@ -1019,6 +1020,7 @@ mod tests {
             .schedule(
                 &mut container,
                 0,
+                true,
                 |_, _| {},
                 |_| PreLockFilterAction::AttemptToSchedule,
             )
@@ -1058,6 +1060,7 @@ mod tests {
             .schedule(
                 &mut container,
                 0,
+                true,
                 |_, _| {},
                 |_| PreLockFilterAction::AttemptToSchedule,
             )
@@ -1155,6 +1158,7 @@ mod tests {
             .schedule(
                 &mut container,
                 0,
+                true,
                 |_, _| {},
                 |_| PreLockFilterAction::AttemptToSchedule,
             )
@@ -1169,6 +1173,7 @@ mod tests {
             .schedule(
                 &mut container,
                 0,
+                true,
                 |_, _| {},
                 |_| PreLockFilterAction::AttemptToSchedule,
             )

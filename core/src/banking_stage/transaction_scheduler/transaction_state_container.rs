@@ -552,7 +552,7 @@ mod tests {
                 .iter()
                 .map(|ts| match ts.1 {
                     BatchIdOrTransactionState::Batch(_) => panic!("unexpected batch id"),
-                    BatchIdOrTransactionState::TransactionState(ref state) => state.priority(),
+                    BatchIdOrTransactionState::TransactionState(state) => state.priority(),
                 })
                 .next()
                 .unwrap(),

@@ -97,6 +97,7 @@ impl<Tx: TransactionWithMeta> ConsumeWorker<Tx> {
         self.metrics.clone()
     }
 
+    #[allow(clippy::result_large_err)]
     pub fn run(self) -> Result<(), ConsumeWorkerError<Tx>> {
         let mut did_work = false;
         let mut last_empty_time = Instant::now();
@@ -2337,6 +2338,7 @@ mod tests {
             AddressLookupTableAccount, SimpleAddressLoader, VersionedMessage,
         },
         solana_native_token::LAMPORTS_PER_SOL,
+        solana_net_utils::SocketAddrSpace,
         solana_poh::{
             record_channels::{record_channels, RecordReceiver},
             transaction_recorder::TransactionRecorder,
@@ -2350,7 +2352,6 @@ mod tests {
         },
         solana_runtime_transaction::runtime_transaction::RuntimeTransaction,
         solana_signer::Signer,
-        solana_streamer::socket::SocketAddrSpace,
         solana_svm_transaction::svm_message::SVMMessage,
         solana_system_interface::instruction as system_instruction,
         solana_system_transaction as system_transaction,
@@ -2933,7 +2934,7 @@ mod tests {
     #[test]
     fn test_handle_tip_programs() {
         let (mut test_frame, worker) = setup_test_frame(true, true);
-        let worker_thread = std::thread::spawn(move || worker.run(|_| 0));
+        let worker_thread = std::thread::spawn(move || worker.run());
         let TestFrame {
             mint_keypair,
             consume_sender,

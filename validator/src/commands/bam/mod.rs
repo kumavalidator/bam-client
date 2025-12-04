@@ -150,7 +150,7 @@ pub fn execute(subcommand_matches: &ArgMatches, ledger_path: &Path) -> crate::co
 mod tests {
     use {super::*, test_case::test_case};
 
-    fn create_test_matches(bam_url: Option<&str>) -> ArgMatches {
+    fn create_test_matches(bam_url: Option<&str>) -> ArgMatches<'_> {
         let app = clap::App::new("test-app").arg(argument());
 
         let args = if let Some(url) = bam_url {

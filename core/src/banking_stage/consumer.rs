@@ -774,10 +774,7 @@ mod tests {
         },
         std::{
             borrow::Cow,
-            sync::{
-                atomic::{AtomicBool, AtomicU64},
-                Arc,
-            },
+            sync::{Arc, RwLock},
         },
         test_case::test_case,
     };
