@@ -113,8 +113,9 @@ Alternatively use the Github UI.
 ### Miscellaneous Clean up
 
 1. Pin the spl-token-cli version in the newly promoted stable branch by setting `splTokenCliVersion` in scripts/spl-token-cli-version.sh to the latest release that depends on the stable branch (usually this will be the latest spl-token-cli release).
-1. Update [mergify.yml](https://github.com/jito-foundation/jito-solana/blob/master/.mergify.yml) to add backport actions for the new branch and remove actions for the obsolete branch.
-1. Adjust the [Github backport labels](https://github.com/jito-foundation/jito-solana/labels) to add the new branch label and remove the label for the obsolete branch.
+1. Update [mergify.yml](https://github.com/jito-labs/bam-client/blob/master/.mergify.yml) to add backport actions for the new branch and remove actions for the obsolete branch.
+1. Adjust the [Github backport labels](https://github.com/jito-labs/bam-client/labels) to add the new branch label and remove the label for the obsolete branch.
+
 1. Announce on Discord #development that the release branch exists so people know to use the new backport labels.
 
 ## Steps to Create a Release
@@ -166,13 +167,13 @@ release.
 Build artifacts can take up to 60 minutes after creating the tag before
 appearing. To check for progress:
 
-* The `agave-secondary` Buildkite pipeline handles creating the Linux and macOS release artifacts and updated crates.
+* The `bam-secondary` Buildkite pipeline handles creating the Linux and macOS release artifacts and updated crates.
   Look for a job under the tag name of the release: https://buildkite.com/jito-labs/bam-client-secondary.
 * The Windows release artifacts are produced by GitHub Actions. Look for a job under the tag name of the
   release: https://github.com/jito-labs/bam-client/actions.
 
 [Crates.io agave-validator](https://crates.io/crates/agave-validator) should have an updated agave-validator version.
-This can take 2-3 hours, and sometimes fails in the `agave-secondary` job.
+This can take 2-3 hours, and sometimes fails in the `bam-secondary` job.
 If this happens and the error is non-fatal, click "Retry" on the "publish crate" job
 
 ### Update software on testnet.solana.com
