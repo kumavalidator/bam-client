@@ -596,8 +596,8 @@ impl BamLocalCluster {
                             i, validator.node_name
                         );
                         // Signal exit and return
-                        let _ = exit_tx.send(());
-                        return;
+                        // let _ = exit_tx.send(());
+                        // return;
                     } else {
                         debug!(
                             "Validator process {} ({}) is running",
