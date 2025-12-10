@@ -10,7 +10,6 @@ edition = { workspace = true }
 
 [features]
 agave-unstable-api = []
-dev-context-only-utils = []
 
 [dependencies]
 agave-feature-set = { workspace = true }
