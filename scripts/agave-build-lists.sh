@@ -47,6 +47,7 @@ DCOU_TAINTED_PACKAGES=(
   agave-store-histogram
   agave-store-tool
   bam-banking-bench
+  bam-local-cluster
   solana-accounts-cluster-bench
   solana-banking-bench
   solana-bench-tps
