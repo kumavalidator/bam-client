@@ -41,16 +41,33 @@ use {
             MAX_LOCKOUT_HISTORY,
         },
     },
+    serde::Deserialize,
     std::{
         cmp::Ordering,
         collections::{HashMap, HashSet},
+        fs::read_to_string,
         ops::{
             Bound::{Included, Unbounded},
             Deref,
         },
+        path::Path,
+        time::SystemTime,
     },
     thiserror::Error,
+    toml,
 };
+
+#[derive(Deserialize)]
+struct ThresholdConfig {
+    /// a はしきい値（f64）。None の場合は SWITCH_FORK_THRESHOLD を使う
+    threshold: Option<f64>,
+    /// b は vote ahead のカウント
+    threshold_ahead_count: Option<u8>,
+    /// c は skip 後のしきい値: 0/1/2
+    after_skip_threshold: Option<u8>,
+    /// d は escape hatch の距離
+    threshold_escape_count: Option<u8>,
+}
 
 #[derive(PartialEq, Eq, Clone, Copy, Debug, Default)]
 pub enum ThresholdDecision {
@@ -66,7 +83,7 @@ impl ThresholdDecision {
 }
 
 #[cfg_attr(feature = "frozen-abi", derive(AbiExample))]
-#[derive(PartialEq, Eq, Clone, Debug)]
+#[derive(PartialEq, Eq, Clone, Debug, Deserialize)]
 pub enum SwitchForkDecision {
     SwitchProof(Hash),
     SameFork,
@@ -200,7 +217,7 @@ impl TowerVersions {
 }
 
 #[cfg_attr(feature = "frozen-abi", derive(AbiExample))]
-#[derive(PartialEq, Eq, Debug, Default, Clone, Copy)]
+#[derive(PartialEq, Eq, Debug, Default, Clone, Copy, Deserialize)]
 pub(crate) enum BlockhashStatus {
     /// No vote since restart
     #[default]
@@ -213,7 +230,7 @@ pub(crate) enum BlockhashStatus {
     Blockhash(Hash),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Tower {
     pub node_pubkey: Pubkey,
     pub(crate) threshold_depth: usize,
@@ -235,6 +252,15 @@ pub struct Tower {
     // bank_forks (=~ ledger) lacks the slot or not.
     stray_restored_slot: Option<Slot>,
     pub last_switch_threshold_check: Option<(Slot, SwitchForkDecision)>,
+    #[serde(skip)]
+    mostly_confirmed_threshold: Option<f64>,
+    #[serde(skip)]
+    threshold_ahead_count: Option<u8>,
+    after_skip_threshold: Option<u8>,
+    #[serde(skip)]
+    threshold_escape_count: Option<u8>,
+    #[serde(skip)]
+    last_config_check_seconds: u64,
 }
 
 impl Default for Tower {
@@ -249,6 +275,11 @@ impl Default for Tower {
             last_vote_tx_blockhash: BlockhashStatus::default(),
             stray_restored_slot: Option::default(),
             last_switch_threshold_check: Option::default(),
+            mostly_confirmed_threshold: None,
+            threshold_ahead_count: None,
+            after_skip_threshold: None,
+            threshold_escape_count: None,
+            last_config_check_seconds: 0,
         };
         // VoteState::root_slot is ensured to be Some in Tower
         tower.vote_state.root_slot = Some(Slot::default());
@@ -288,6 +319,11 @@ impl From<Tower1_14_11> for Tower {
             last_timestamp: tower.last_timestamp,
             stray_restored_slot: tower.stray_restored_slot,
             last_switch_threshold_check: tower.last_switch_threshold_check,
+            mostly_confirmed_threshold: None,
+            threshold_ahead_count: None,
+            after_skip_threshold: None,
+            threshold_escape_count: None,
+            last_config_check_seconds: 0,
         }
     }
 }
@@ -306,6 +342,11 @@ impl From<Tower1_7_14> for Tower {
             last_timestamp: tower.last_timestamp,
             stray_restored_slot: tower.stray_restored_slot,
             last_switch_threshold_check: tower.last_switch_threshold_check,
+            mostly_confirmed_threshold: None,
+            threshold_ahead_count: None,
+            after_skip_threshold: None,
+            threshold_escape_count: None,
+            last_config_check_seconds: 0,
         }
     }
 }
@@ -386,6 +427,75 @@ impl Tower {
         Self::new(node_pubkey, vote_account, root, &heaviest_bank)
     }
 
+    pub fn update_config(&mut self) {
+        // 前回チェック時刻を取得
+        let config_check_seconds = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .ok()
+            .map_or(0, |x| x.as_secs());
+
+        if config_check_seconds >= (self.last_config_check_seconds + 60) {
+            warn!("Checking for change to zan.toml");
+            self.last_config_check_seconds = config_check_seconds;
+
+            // Path を変更して ".toml" 拡張子を使う例
+            match read_to_string(&Path::new("./zan.toml")) {
+                Ok(toml_str) => {
+                    // TOML をパースして ThresholdConfig 構造体にマッピング
+                    match toml::from_str::<ThresholdConfig>(&toml_str) {
+                        Ok(cfg) => {
+                            //       ├── toml 上で定義されていればその値を、なければ None を使う
+                            self.mostly_confirmed_threshold  = cfg.threshold;
+                            self.threshold_ahead_count       = cfg.threshold_ahead_count;
+                            self.after_skip_threshold        = cfg.after_skip_threshold;
+                            self.threshold_escape_count      = cfg.threshold_escape_count;
+                            // ログ出力
+                            if let Some(t) = cfg.threshold {
+                                warn!("Using new mostly_confirmed_threshold: {}", t);
+                            }
+                            if let Some(b) = cfg.threshold_ahead_count {
+                                warn!("Using new threshold_ahead_count: {}", b);
+                            }
+                            if let Some(c) = cfg.after_skip_threshold {
+                                warn!("Using new after_skip_threshold: {}", c);
+                            }
+                            if let Some(d) = cfg.threshold_escape_count {
+                                warn!("Using new threshold_escape_count: {}", d);
+                            }
+                        }
+                        Err(e) => {
+                            warn!("TOML parse error in zan.toml: {}", e);
+                            // パースできない場合は全部 None に戻す
+                            self.mostly_confirmed_threshold = None;
+                            self.threshold_ahead_count      = None;
+                            self.after_skip_threshold       = None;
+                            self.threshold_escape_count     = None;
+                        }
+                    }
+                }
+                Err(_) => {
+                    warn!("Unable to read mostly_confirmed_threshold.toml; using defaults (None)");
+                    self.mostly_confirmed_threshold = None;
+                    self.threshold_ahead_count      = None;
+                    self.after_skip_threshold       = None;
+                    self.threshold_escape_count     = None;
+                }
+            }
+        }
+    }
+
+    pub fn get_threshold_ahead_count(&self) -> Option<u8> {
+        return self.threshold_ahead_count;
+    }
+
+    pub fn get_after_skip_threshold(&self) -> Option<u8> {
+        return self.after_skip_threshold;
+    }
+
+    pub fn get_threshold_escape_count(&self) -> Option<u8> {
+        return self.threshold_escape_count;
+    }
+
     pub(crate) fn collect_vote_lockouts(
         vote_account_pubkey: &Pubkey,
         bank_slot: Slot,
@@ -452,7 +562,7 @@ impl Tower {
                 );
             }
 
-            vote_state.process_next_vote_slot(bank_slot);
+            vote_state.process_next_vote_slot(bank_slot, true);
 
             for vote in &vote_state.votes {
                 vote_slots.insert(vote.slot());
@@ -524,8 +634,7 @@ impl Tower {
         }
     }
 
-    #[cfg(test)]
-    fn is_slot_confirmed(
+    pub fn is_slot_confirmed(
         &self,
         slot: Slot,
         voted_stakes: &VotedStakes,
@@ -546,6 +655,32 @@ impl Tower {
         voted_stakes
             .get(&slot)
             .map(|stake| (*stake as f64 / total_stake as f64) > DUPLICATE_THRESHOLD)
+            .unwrap_or(false)
+    }
+
+        pub fn is_mostly_confirmed_threshold_enabled(&self) -> bool {
+        if let Some(_) = self.mostly_confirmed_threshold {
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn is_slot_mostly_confirmed(
+        &self,
+        slot: Slot,
+        voted_stakes: &VotedStakes,
+        total_stake: Stake,
+    ) -> bool {
+        let mostly_confirmed_threshold = if let Some(m) = self.mostly_confirmed_threshold {
+            m
+        } else {
+            SWITCH_FORK_THRESHOLD
+        };
+
+        voted_stakes
+            .get(&slot)
+            .map(|stake| (*stake as f64 / total_stake as f64) > mostly_confirmed_threshold)
             .unwrap_or(false)
     }
 
@@ -613,7 +748,7 @@ impl Tower {
         vote_account.vote_state_view().last_voted_slot()
     }
 
-    pub fn record_bank_vote(&mut self, bank: &Bank) -> Option<Slot> {
+    pub fn record_bank_vote(&mut self, bank: &Bank, pop_expired: bool) -> Option<Slot> {
         // Returns the new root if one is made after applying a vote for the given bank to
         // `self.vote_state`
         let block_id = bank.block_id().unwrap_or_else(|| {
@@ -629,6 +764,7 @@ impl Tower {
             bank.feature_set
                 .is_active(&agave_feature_set::enable_tower_sync_ix::id()),
             block_id,
+            pop_expired,
         )
     }
 
@@ -665,6 +801,7 @@ impl Tower {
         vote_hash: Hash,
         enable_tower_sync_ix: bool,
         block_id: Hash,
+        pop_expired: bool,
     ) -> Option<Slot> {
         if let Some(last_voted_slot) = self.vote_state.last_voted_slot() {
             if vote_slot <= last_voted_slot {
@@ -680,7 +817,7 @@ impl Tower {
         trace!("{} record_vote for {}", self.node_pubkey, vote_slot);
         let old_root = self.root();
 
-        self.vote_state.process_next_vote_slot(vote_slot);
+        self.vote_state.process_next_vote_slot(vote_slot, pop_expired);
         self.update_last_vote_from_vote_state(vote_hash, enable_tower_sync_ix, block_id);
 
         let new_root = self.root();
@@ -699,7 +836,7 @@ impl Tower {
 
     #[cfg(feature = "dev-context-only-utils")]
     pub fn record_vote(&mut self, slot: Slot, hash: Hash) -> Option<Slot> {
-        self.record_bank_vote_and_update_lockouts(slot, hash, true, Hash::default())
+        self.record_bank_vote_and_update_lockouts(slot, hash, true, Hash::default(), true)
     }
 
     #[cfg(feature = "dev-context-only-utils")]
@@ -797,7 +934,7 @@ impl Tower {
         // remaining voted slots are on a different fork from the checked slot,
         // it's still locked out.
         let mut vote_state = self.vote_state.clone();
-        vote_state.process_next_vote_slot(slot);
+        vote_state.process_next_vote_slot(slot, true);
         for vote in &vote_state.votes {
             if slot != vote.slot() && !ancestors.contains(&vote.slot()) {
                 return true;
@@ -816,6 +953,63 @@ impl Tower {
         }
 
         false
+    }
+
+   // This version first pushes all of the 'including' slots onto the bank before evaluating 'slot'Add commentMore actions
+    pub fn is_locked_out_including(
+        &self,
+        slot: Slot,
+        ancestors: &HashSet<Slot>,
+        including: &Vec<Slot>,
+    ) -> bool {
+        if !self.is_recent(slot) {
+            return true;
+        }
+
+        // Check if a slot is locked out by simulating adding a vote for that
+        // slot to the current lockouts to pop any expired votes. If any of the
+        // remaining voted slots are on a different fork from the checked slot,
+        // it's still locked out.
+        let mut vote_state = self.vote_state.clone();
+
+        for including_slot in including {
+            vote_state.process_next_vote_slot(*including_slot, true);
+        }
+
+        vote_state.process_next_vote_slot(slot, true);
+        for vote in &vote_state.votes {
+            if slot != vote.slot() && !ancestors.contains(&vote.slot()) {
+                return true;
+            }
+        }
+
+        if let Some(root_slot) = vote_state.root_slot {
+            if slot != root_slot {
+                // This case should never happen because bank forks purges all
+                // non-descendants of the root every time root is set
+                assert!(
+                    ancestors.contains(&root_slot),
+                    "ancestors: {ancestors:?}, slot: {slot} root: {root_slot}"
+                );
+            }
+        }
+
+        false
+    }
+
+    pub fn pop_votes_locked_out_at(&self, new_votes: &mut Vec<Slot>, slot: Slot) {
+        let mut vote_state = self.vote_state.clone();
+
+        for i in 0..new_votes.len() {
+            vote_state.process_next_vote_slot( new_votes[i], true);
+            if let Some(last_lockout) = vote_state.last_lockout() {
+                if last_lockout.is_locked_out_at_slot(slot) {
+                    // New votes cannot include this or any subsequent slots
+                    new_votes.truncate(i);
+                    return;
+                }
+            }
+        }
     }
 
     /// Checks if a vote for `candidate_slot` is usable in a switching proof
@@ -1335,7 +1529,7 @@ impl Tower {
         let mut threshold_decisions = vec![];
         // Generate the vote state assuming this vote is included.
         let mut vote_state = self.vote_state.clone();
-        vote_state.process_next_vote_slot(slot);
+        vote_state.process_next_vote_slot(slot, true);
 
         // Assemble all the vote thresholds and depths to check.
         let vote_thresholds_and_depths = vec![

@@ -190,6 +190,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
 tokio-stream = { workspace = true }
 tokio-util = { workspace = true }
+toml = { workspace = true }
 tonic = { workspace = true }
 trees = { workspace = true }
 
